@@ -149,6 +149,25 @@ let keySequence = [
 ];
 
 const wheelOneSequence = keySequence;
+// Share the same cached, decoded artwork across both screens and all wheel steps.
+const steeringImageCache = new Map();
+const wheelImageSources = {
+  '1': 'assets/images/figma/steering-wheel-1-v2.webp',
+  '2': 'assets/images/figma/steering-wheel-2-v2.webp'
+};
+function keyTargetAssetSource(target) {
+  return `assets/svg/figma/h3-buttons/${target.asset}${target.paddle ? '?v=single-outline-3' : ''}`;
+}
+function warmSteeringImage(source) {
+  if (steeringImageCache.has(source)) return;
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = source;
+  steeringImageCache.set(source, image);
+  if (image.decode) image.decode().catch(() => {});
+}
+Object.values(wheelImageSources).forEach(warmSteeringImage);
+wheelOneSequence.filter(target => target.asset).forEach(target => warmSteeringImage(keyTargetAssetSource(target)));
 const wheelTwoSequence = [
   {code:'□',name:'挂P挡',x:65,y:41.8,size:86},
   {code:'L2',name:'左转向灯',x:32.5,y:52.2,size:86},
@@ -173,7 +192,10 @@ function switchWheel(variant) {
   if (saved) {
     ({keyIndex,steeringStage,steeringAngle,steeringMaxLeft,steeringMaxRight,steeringHitLeft,steeringHitRight,steeringCompleted} = saved);
   } else { resetKeyTargets(); resetSteeringInspection(); }
-  document.querySelectorAll('[data-steering-wheel],.key-wheel>img,.op-key-wheel>img').forEach(img => img.src = `assets/images/figma/${variant === '2' ? 'steering-wheel-2-v2.png' : 'steering-wheel-1-v2.png'}`);
+  document.querySelectorAll('[data-steering-wheel],.key-wheel>img,.op-key-wheel>img').forEach(img => {
+    img.decoding = 'async';
+    if (img.getAttribute('src') !== wheelImageSources[variant]) img.src = wheelImageSources[variant];
+  });
   document.querySelectorAll('[data-wheel]').forEach(button => {
     button.classList.toggle('active', button.dataset.wheel === variant);
     button.setAttribute('aria-pressed', String(button.dataset.wheel === variant));
@@ -659,8 +681,20 @@ function updateKeyTargets() {
     if (image) {
       image.style.position = current?.paddle ? 'absolute' : '';
       image.style.inset = current?.paddle ? '0' : '';
-      image.hidden = !current?.asset;
-      if (current?.asset) image.src = `assets/svg/figma/h3-buttons/${current.asset}${current.paddle ? '?v=single-outline-3' : ''}`;
+      if (current?.asset) {
+        const source = keyTargetAssetSource(current);
+        if (image.getAttribute('src') !== source) {
+          image.hidden = true;
+          image.onload = () => {
+            if (image.getAttribute('src') === source && !button.hidden) image.hidden = false;
+          };
+          image.src = source;
+        }
+        if (image.complete && image.naturalWidth > 0) image.hidden = false;
+      } else {
+        image.onload = null;
+        image.hidden = true;
+      }
     }
     if (text) {
       text.hidden = Boolean(current?.asset);
