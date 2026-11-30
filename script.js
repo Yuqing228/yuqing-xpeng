@@ -1,3 +1,61 @@
+/* Result layouts measured from the two supplied MasterGo SVG exports. */
+window.ResultLayout = (() => {
+  const warningIcon = 'assets/svg/warning-result.svg';
+  function content(wide, warning, passed = false) {
+    if (passed) return `<div class="result-v2-summary"><img class="result-v2-icon" src="assets/svg/figma/pass-operation/pass-summary.svg" alt="点检通过"><h2>点检完成 · 全部正常</h2><div class="result-v2-count"><strong data-v2-passed>9</strong><span>项通过</span></div></div><div class="result-v2-table" data-result-v2-list="pass" role="table" aria-label="点检结果"></div><div class="result-v2-actions"><button class="enter" data-enter-system>进入系统</button></div>`;
+    const icon = warning ? warningIcon : 'assets/svg/figma/fail-wide/fail-hero.svg';
+    const title = warning ? '点检完成 · 1 项请留意' : '点检未通过 · 1 项需要修复';
+    return `<div class="result-v2-summary"><img class="result-v2-icon" src="${icon}" alt="${warning ? '点检警告' : '点检未通过'}"><h2>${title}</h2><div class="result-v2-count"><strong data-v2-passed>8</strong><span>项通过</span><i></i><strong data-v2-attention>1</strong><span>项待留意</span></div></div><div class="result-v2-table" data-result-v2-list="${warning ? 'warning' : 'fail'}" role="table" aria-label="点检结果"></div>${wide ? '' : `<div class="result-v2-actions"><button class="secondary" data-start-inspection>全部重新检测</button><button ${warning ? 'data-retry-warning' : 'data-restart-inspection'}>重新检测问题项</button><button class="enter${warning ? '' : ' disabled'}" ${warning ? 'data-enter-system' : 'disabled'}>进入系统</button></div>`}`;
+  }
+  function mount() {
+    for (const wide of [true, false]) {
+      const fail = document.getElementById(wide ? 'wideFailScreen' : 'operationFailScreen');
+      fail.classList.add('result-v2');
+      fail.querySelector('aside')?.remove();
+      const main = fail.querySelector('main');
+      main.className = 'result-v2-main';
+      main.innerHTML = content(wide, false);
+      const warning = fail.cloneNode(true);
+      warning.id = wide ? 'wideWarningScreen' : 'operationWarningScreen';
+      warning.classList.remove('active', 'result-fail');
+      warning.classList.add('result-warning');
+      warning.setAttribute('aria-label', `${wide ? '带鱼屏' : '操作屏'}点检警告`);
+      const badge = warning.querySelector('header b');
+      badge.classList.remove('fail-badge');
+      badge.textContent = '点检警告';
+      warning.querySelector('main').innerHTML = content(wide, true);
+      fail.after(warning);
+    }
+    const pass = document.getElementById('operationPassScreen');
+    pass.classList.add('result-v2');
+    pass.querySelector('header b').textContent = '点检完成';
+    pass.querySelector('main').className = 'result-v2-main';
+    pass.querySelector('main').innerHTML = content(false, false, true);
+  }
+  function render({ steps, methods, failedStep, detail, warningStep }) {
+    // The supplied result design puts sound at S3 and network at S4.
+    const order = ['s1', 's2', 's3', 'net', 'h1', 'h2', 'h3', 'h4', 'h5'];
+    const lookup = new Map(steps.map(item => [item[0], item]));
+    document.querySelectorAll('[data-result-v2-list]').forEach(list => {
+      const warning = list.dataset.resultV2List === 'warning';
+      const passed = list.dataset.resultV2List === 'pass';
+      list.innerHTML = order.map((key, index) => {
+        const [, originalCode, label] = lookup.get(key);
+        const code = index < 4 ? `S${index + 1}` : originalCode;
+        const attention = !passed && key === (warning ? warningStep : failedStep);
+        const note = !attention ? '' : warning
+          ? (key === 'net' ? '本地链路速率较低，请检查网线与网卡协商速率' : '未听到提示音，请检查扬声器音量或联系运维')
+          : detail;
+        const state = attention ? (warning ? '待跟进' : '待修复') : '通过';
+        const icon = attention ? (warning ? warningIcon : 'assets/svg/figma/fail-operation/fail-status.svg') : 'assets/svg/figma/fail-operation/pass-status.svg';
+        return `<div class="result-v2-row${attention ? ' attention' : ''}" role="row"><span class="result-v2-code" role="cell">${code}</span><strong class="result-v2-name" role="cell">${label}</strong><span class="result-v2-note" role="cell">${note}</span><div class="result-v2-meta"><em class="result-v2-method" role="cell">${key === 'net' ? '手动操作' : methods[key]}</em><div class="result-v2-outcome"><b class="result-v2-state" role="cell">${state}</b><img class="result-v2-status-icon" src="${icon}" alt="${state}"></div></div></div>`;
+      }).join('');
+      list.closest('.result-v2').querySelector('[data-v2-passed]').textContent = String(order.length - (passed ? 0 : 1));
+    });
+  }
+  return { mount, render };
+})();
+
 const viewport = document.getElementById('viewport');
 // Embed skip-warning artwork so footer and dialog icons never depend on a copied asset.
 const skipWarningSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 184" fill="none"><path d="M87 24Q100 2 113 24L188 154Q200 176 175 176H25Q0 176 12 154Z" stroke="#f4d09f" stroke-width="15" stroke-linejoin="round"/><path d="M100 69V108" stroke="#f4d09f" stroke-width="14" stroke-linecap="round"/><circle cx="100" cy="132" r="8" fill="#f4d09f"/></svg>';
@@ -12,39 +70,7 @@ warningButton.dataset.demo = 'warning';
 warningButton.textContent = '警告结果';
 document.querySelector('[data-demo="fail"]').after(warningButton);
 const warningIcon = 'assets/svg/warning-result.svg';
-for (const [sourceId, targetId] of [['widePassScreen', 'wideWarningScreen'], ['operationPassScreen', 'operationWarningScreen']]) {
-  const screen = document.getElementById(sourceId).cloneNode(true);
-  screen.id = targetId;
-  screen.classList.remove('active');
-  screen.classList.add('result-warning');
-  screen.setAttribute('aria-label', '点检完成 · 1 项请留意');
-  screen.querySelector('header b').textContent = '点检警告';
-  screen.querySelector('main h2').textContent = '点检完成 · 1 项请留意';
-  screen.querySelector('.result-hero-icon,.result-mini-icon').src = warningIcon;
-  const copy = screen.querySelector('.wide-pass-copy,.result-op-summary>div');
-  let description = copy.querySelector('p');
-  if (!description) { description = document.createElement('p'); copy.append(description); }
-  description.textContent = '不影响进入系统，可稍后处理';
-  if (sourceId === 'widePassScreen') description.remove();
-  const count = screen.querySelector('.result-count');
-  if (count) { count.querySelectorAll('strong')[0].textContent = '7'; count.querySelectorAll('strong')[1].textContent = '1'; }
-  const list = screen.querySelector('[data-result-list]');
-  if (list) list.dataset.resultList = 'warning';
-  const sidebar = screen.querySelector('[data-result-sidebar]');
-  if (sidebar) sidebar.dataset.resultSidebar = 'warning';
-  const actions = screen.querySelector('.result-actions');
-  if (actions) {
-    const retry = document.createElement('button');
-    retry.dataset.retryWarning = '';
-    retry.textContent = '重新检测问题项';
-    actions.prepend(retry);
-    const note = document.createElement('p');
-    note.className = 'warning-note';
-    note.textContent = '1 项已记为待跟进，不影响进入系统';
-    actions.after(note);
-  }
-  document.getElementById(sourceId).after(screen);
-}
+ResultLayout.mount();
 const monitorButton = document.createElement('button');
 monitorButton.dataset.demo = 'monitor';
 monitorButton.textContent = '监控状态';
@@ -174,6 +200,7 @@ let steeringMaxRight = 0;
 let steeringHitLeft = false;
 let steeringHitRight = false;
 let steeringCompleted = false;
+let steeringLoading = false;
 let steeringDrag = null;
 let motionPaused = false;
 let motionTimers = [];
@@ -421,6 +448,7 @@ function setStep(nextStep) {
   clearMotionTimers();
   setMotionPaused(false);
   step = nextStep;
+  setSteeringLoading(false);
   inspectionSteps.forEach(([stepId], index) => {
     Object.values(screens[stepId]).forEach(screen => {
       screen?.querySelectorAll('header .wide-v2-title b, header .op-title b, header .ready-brand b').forEach(badge => {
@@ -445,7 +473,15 @@ function setStep(nextStep) {
   if (step === 'net') NetworkInspection.start({ schedule: scheduleMotion, isCurrent: () => step === 'net', complete: () => completeInspectionStep('net') });
   if (step === 's3') startSoundPreview();
   if (step === 'h1') startAutoSequence('h1', 3);
-  if (step === 'h2') { updateSteeringUI(); startSteeringSequence(); }
+  if (step === 'h2') {
+    setSteeringLoading(true);
+    scheduleMotion(() => {
+      if (step !== 'h2') return;
+      setSteeringLoading(false);
+      updateSteeringUI();
+      startSteeringSequence();
+    }, 3000);
+  }
   if (step === 'h3') updateKeyTargets();
   if (step === 'h4') resetPedals();
   if (step === 'h5') resetTouchTargets();
@@ -573,6 +609,7 @@ function renderResultLists() {
     values[0].textContent = String(inspectionSteps.length - (attention ? 1 : 0));
     values[1].textContent = attention ? '1' : '0';
   });
+  ResultLayout.render({ steps: inspectionSteps, methods: resultMethods, failedStep, detail, warningStep: networkWarning ? 'net' : 's3' });
 }
 
 function resetTouchTargets() { touchHit = 0; updateTouchBoards(); }
@@ -687,6 +724,16 @@ function formatSteeringAngle(value) {
   const rounded = Math.round(Math.abs(value));
   if (rounded < 1) return '正中0°';
   return `${value < 0 ? '左' : '右'} ${rounded}°`;
+}
+
+function setSteeringLoading(loading) {
+  steeringLoading = loading;
+  document.querySelectorAll('[data-steering-screen]').forEach(panel => {
+    panel.classList.toggle('steering-loading', loading);
+    panel.setAttribute('aria-busy', String(loading));
+    const loader = panel.querySelector('.steering-loader');
+    if (loader) loader.hidden = !loading;
+  });
 }
 
 function resetSteeringInspection() {
@@ -850,7 +897,7 @@ function steeringPointerAngle(event, wheel) {
 
 function startSteeringDrag(event) {
   const wheel = event.currentTarget;
-  if (motionPaused || steeringCompleted || step !== 'h2' || steeringStage !== 1) return;
+  if (motionPaused || steeringLoading || steeringCompleted || step !== 'h2' || steeringStage !== 1) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
   steeringDrag = { wheel, pointerId: event.pointerId, last: steeringPointerAngle(event, wheel) };
   wheel.classList.add('dragging');
@@ -1148,10 +1195,19 @@ if (h1KeyboardIcon) {
   h1KeyboardIcon.src = 'assets/svg/h1-keyboard.svg';
   h1KeyboardIcon.alt = '按键模块';
 }
+document.querySelectorAll('[data-steering-screen]').forEach(panel => {
+  const loader = document.createElement('div');
+  loader.className = 'steering-loader';
+  loader.hidden = true;
+  loader.setAttribute('role', 'status');
+  loader.innerHTML = '<span class="steering-loader-spinner" aria-hidden="true"></span><span>加载中</span>';
+  panel.append(loader);
+});
 renderSidebars();
 prepareNavigation();
 resetInteractiveStates();
 updateFailureMessage();
 document.fonts.ready.then(fitScreen);
 setViewMode('dual');
-setStep(new URLSearchParams(location.search).get('step') === 'net' ? 'net' : 'h2');
+const previewStep = new URLSearchParams(location.search).get('step');
+setStep(['net', 'pass', 'fail', 'warning'].includes(previewStep) ? previewStep : 'h2');
