@@ -289,6 +289,7 @@ body.controls-hidden .preview-bar{transform:translateY(-116px)}body.controls-hid
 .h3-wide-main .key-target>span,.h3-op-main .key-target>span{display:grid;width:100%;height:100%;place-items:center;border:2.857px solid #f4d09f;border-radius:50%;background:rgba(244,208,159,.2);color:#fff;pointer-events:none}
 .h3-wide-main .key-target>span[hidden],.h3-op-main .key-target>span[hidden]{display:none}
 .h3-op-main .key-target{font-size:34px}
+.h3-wide-main .key-target.paddle-target,.h3-op-main .key-target.paddle-target{height:var(--target-height);border-radius:0}
 .key-complete-mark{font-size:0!important}
 .key-complete-mark::after{content:"";display:block;width:1em;height:1em;min-width:40px;min-height:40px;background:url('assets/images/figma/key-complete.png') center/contain no-repeat}
 .key-target>.key-complete-mark{position:relative;display:grid;place-items:center}

@@ -144,8 +144,8 @@ let keySequence = [
   { code: 'RT', name: '点击执行/取消双闪', x: 68.03, y: 35.8, size: 86, asset: 'key-rt.svg' },
   { code: 'RADIO', name: '紧急停车', x: 34.2, y: 68.8, size: 129, asset: 'key-radio.svg' },
   { code: 'START', name: '接管确认', x: 66.5, y: 68.8, size: 129, asset: 'key-start.svg' },
-  { code: 'R', name: '左拨片', x: 17.5, y: 37, size: 86, asset: 'key-r.svg' },
-  { code: 'D', name: '右拨片', x: 82.5, y: 37, size: 86, asset: 'key-d.svg' }
+  { code: 'R', name: '左拨片', x: 18.707, y: 49.32, size: 73.81, height: 258.33, paddle: true, asset: 'paddle-left.svg' },
+  { code: 'D', name: '右拨片', x: 81.293, y: 49.32, size: 73.81, height: 258.33, paddle: true, asset: 'paddle-right.svg' }
 ];
 
 const wheelOneSequence = keySequence;
@@ -648,12 +648,19 @@ function updateKeyTargets() {
     button.hidden = !current;
     button.classList.toggle('has-cutout', Boolean(current?.asset));
     button.classList.toggle('fallback-key', Boolean(current && !current.asset));
+    button.classList.toggle('paddle-target', Boolean(current?.paddle));
     button.style.setProperty('--target-x', `${current?.x ?? 50}%`);
     button.style.setProperty('--target-y', `${current?.y ?? 50}%`);
     button.style.setProperty('--target-size', `${current?.size ?? 128}px`);
+    button.style.setProperty('--target-height', `${current?.height ?? current?.size ?? 128}px`);
+    // Paddle overlays are tall, not square; position using their actual bounds.
+    button.style.width = `${current?.size ?? 128}px`;
+    button.style.height = `${current?.height ?? current?.size ?? 128}px`;
     if (image) {
+      image.style.position = current?.paddle ? 'absolute' : '';
+      image.style.inset = current?.paddle ? '0' : '';
       image.hidden = !current?.asset;
-      if (current?.asset) image.src = `assets/svg/figma/h3-buttons/${current.asset}`;
+      if (current?.asset) image.src = `assets/svg/figma/h3-buttons/${current.asset}${current.paddle ? '?v=single-outline-3' : ''}`;
     }
     if (text) {
       text.hidden = Boolean(current?.asset);
